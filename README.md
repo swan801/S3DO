@@ -1,63 +1,70 @@
-# Swan 3D Organizer 3.0 Alpha 1
+# Swan 3D Organizer 3.0 Alpha 2
 
-This is the engineering foundation for S3DO Version 3. It is deliberately **read-only**: it indexes and reports on the library but does not move, rename, merge, or delete models yet.
+Alpha 2 adds the first **journaled transaction engine**. It can plan, apply, inspect, undo, and recover safe model moves. Version 2.2 should remain your production organizer while Version 3 is tested.
 
-## What works
+## New in Alpha 2
 
-- Python 3 standard-library core; no Python packages to install
-- SQLite library index stored under `~/.local/share/s3do3/`
-- Fast model search
-- Category and storage statistics
-- Dashboard
-- Installation diagnostics
-- Existing `categories.conf` and `keywords.conf` formats retained
-- Interactive menu and command-line operation
+- Move plans are recorded in SQLite before files change
+- Collision and path-safety checks
+- Explicit apply step
+- One-command plan-and-move with confirmation
+- Multi-level journal history
+- Undo latest move or a selected transaction
+- Recovery check for interrupted moves
+- Existing index, search, reports, dashboard, and diagnostics retained
 
-## Quick test
-
-```bash
-chmod +x s3do test/create_test_library.sh
-./test/create_test_library.sh
-./s3do doctor
-./s3do index S3DO_V3_Test_Library
-./s3do dashboard
-./s3do search ryobi
-./s3do stats
-```
-
-Running `./s3do` with no command opens the interactive menu.
-
-## Index a real library
-
-You may give S3DO either the directory containing `Models/` or the `Models/` directory itself:
+## Transaction test
 
 ```bash
-./s3do index /path/to/3D_Organized
+chmod +x s3do test/*.sh
+./test/create_transaction_test.sh
+export S3DO_DATABASE="$PWD/test-alpha2.sqlite3"
+./s3do index S3DO_V3_Transaction_Test
+./s3do plan-move S3DO_V3_Transaction_Test/Models/Incoming/Test_Ryobi_Holder Workshop
+./s3do transactions
+./s3do apply 1
+./s3do transactions
+./s3do undo
 ```
 
-The index is rebuilt safely and does not modify the model library.
+After the undo, the model should again be under:
+
+```text
+S3DO_V3_Transaction_Test/Models/Incoming/Test_Ryobi_Holder
+```
+
+Remove the isolated test database when finished:
+
+```bash
+rm -f test-alpha2.sqlite3 test-alpha2.sqlite3-shm test-alpha2.sqlite3-wal
+unset S3DO_DATABASE
+```
 
 ## Commands
 
 ```text
-./s3do                       interactive dashboard
-./s3do index PATH            rebuild the index
-./s3do search WORDS          search names and categories
-./s3do find WORDS            alias for search
-./s3do stats                 category and storage report
-./s3do dashboard             library summary
-./s3do doctor                installation check
-./s3do --version             version number
+./s3do index PATH
+./s3do search WORDS
+./s3do stats
+./s3do dashboard
+./s3do doctor
+./s3do plan-move SOURCE CATEGORY [--name NEW_NAME]
+./s3do apply TRANSACTION_ID
+./s3do move SOURCE CATEGORY [--name NEW_NAME] [--yes]
+./s3do undo [TRANSACTION_ID]
+./s3do transactions [--limit NUMBER]
+./s3do recover
 ```
 
-## Environment overrides
+## Safety model
 
-```text
-S3DO_DATABASE     alternate SQLite database path
-S3DO_CATEGORIES   alternate categories.conf path
-S3DO_KEYWORDS     alternate keywords.conf path
-```
+S3DO refuses a transaction when:
 
-## Next engineering milestone
+- The source is outside the indexed library
+- The source does not exist
+- The destination already exists
+- The destination escapes the library root
+- A directory would be moved inside itself
+- Undo would overwrite an occupied original location
 
-Alpha 2 will add the Version 3 organization transaction engine: planned moves, collision checks, journaled multi-level undo, and recovery after interruption. Version 2.2 remains the stable organizer while Version 3 is developed.
+Alpha 2 performs no automatic deletion, merge, replacement, or overwrite.
